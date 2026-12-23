@@ -1,0 +1,37 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  --color-ink: #14201c;
+  --color-ink-soft: #4a5a54;
+  --color-paper: #f7f6f2;
+  --color-card: #ffffff;
+  --color-line: #e2e0d8;
+  --color-brand: #0f6b4f;
+  --color-brand-soft: #e6f1ec;
+  --color-warn: #a4551b;
+  --color-danger: #a02a2a;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Arabic needs a little more line height than Latin at the same size. */
+body,
+button,
+input,
+select,
+textarea {
+  line-height: 1.7;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
