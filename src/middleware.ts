@@ -63,52 +63,12 @@ export async function middleware(request: NextRequest) {
   const session = base64urlToJson<Session>(payload);
   if (!session) return NextResponse.next();
 
+  // Refresh no longer happens here. It moved to /session/refresh, a route handler, because
+  // this runtime kept throwing on the refresh branch and a route handler can write cookies
+  // without any of that plumbing. Middleware keeps one job: drop a cookie that was edited.
   const exp = expiresAt(session.accessToken);
   const stillFresh = exp !== null && exp * 1000 > Date.now() + 5_000;
-  if (stillFresh) return tagged(NextResponse.next(), "fresh");
-
-  // The access token is spent. Rotate it here, where the cookie can be written:
-  // a Server Component render cannot set cookies, which is why this lives in middleware.
-  const refreshed = await fetch(`${API}/api/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: session.refreshToken }),
-    cache: "no-store",
-  }).catch(() => null);
-
-  if (!refreshed || !refreshed.ok) {
-    const cleared = NextResponse.next();
-    cleared.cookies.delete(COOKIE);
-    return cleared;
-  }
-
-  const tokens = (await refreshed.json()) as { accessToken: string; refreshToken: string; user?: unknown };
-  const next = jsonToBase64url({
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    user: tokens.user ?? session.user,
-  });
-
-  const value = `${next}.${await sign(next, secret)}`;
-
-  // A render cannot see a cookie this response sets, and Next's request-mutation form
-  // threw a 500 here. One redirect costs a round trip and is the version that works:
-  // the browser re-requests with the rotated session and renders normally.
-  const response = NextResponse.redirect(request.nextUrl);
-  response.cookies.set(COOKIE, value, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
-  return response;
-}
-
-/** A visible marker so one curl says whether middleware ran and which branch it took. */
-function tagged(response: NextResponse, branch: string): NextResponse {
-  response.headers.set("x-sl-middleware", branch);
-  return response;
+  return tagged(NextResponse.next(), stillFresh ? "fresh" : "expired-pass-through");
 }
 
 export const config = {
