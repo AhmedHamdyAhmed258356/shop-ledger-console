@@ -47,3 +47,10 @@ export function cairoDateParam(value: Date = new Date()): string {
     day: "2-digit",
   }).format(value);
 }
+
+/** The current Cairo day as a closed window with an explicit offset.
+ *  A bare date reaches the API as midnight, which silently excludes the whole day. */
+export function cairoDayWindow(value: Date = new Date()): { from: string; to: string } {
+  const day = cairoDateParam(value);
+  return { from: `${day}T00:00:00+02:00`, to: `${day}T23:59:59+02:00` };
+}
