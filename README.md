@@ -64,9 +64,11 @@ Against the deployed app, in a browser, not on a local build:
 
 The first two designs failed and are worth knowing about, because they are the obvious ones: refreshing inside a Server Component throws, because a render may not set cookies; and doing it in middleware threw `MIDDLEWARE_INVOCATION_FAILED` in the Edge runtime on exactly the expired path. The version that works is the route handler, and `src/middleware.ts` is now deliberately empty.
 
-**Tests:** six, on the formatting layer, because that is where two real bugs shipped — `src/lib/format.test.ts` pins the Cairo day window (an invoice at 21:18 Cairo has to fall inside it), the Cairo date near midnight, and timestamps rendering in Cairo time whatever timezone the server runs in. `npm test`.
+**Tests:** sixteen, `npm test`:
 
-**Not verified by tests:** the refresh route and the session encode/decode. They need Next's request context mocked, and a hollow mock would prove nothing; that is the next test to write properly.
+- `src/app/session/refresh/route.test.ts` — the refresh route: it rotates the pair and sends the browser back; it clears the session and goes to `/login` when the refresh is refused; it clears when the API is unreachable; it goes to `/login` with no session; and it refuses to bounce back to an `/api` path.
+- `src/lib/session.test.ts` — the cookie round-trips with Arabic intact, a changed signature is rejected, a payload edited after signing is rejected, a malformed cookie is rejected, and signing refuses a missing or short secret.
+- `src/lib/format.test.ts` — the Cairo day window (an invoice at 21:18 Cairo must fall inside it), the Cairo date near midnight, and timestamps rendering in Cairo time whatever timezone the server runs in. Those two were real bugs that shipped; the tests exist so they cannot ship again.
 
 Two bugs this deployment caught, both fixed: the dashboard sent a bare date as its upper bound, which the API reads as midnight and which silently excluded the whole day; and dates rendered in the server's timezone, so 21:18 Cairo displayed as 18:07.
 
