@@ -13,8 +13,8 @@ const API = process.env.API_BASE_URL ?? "https://shop-ledger-api-production.up.r
  * fails, the session is cleared and the user lands on /login.
  */
 export async function GET(request: NextRequest) {
-  const requested = request.nextUrl.searchParams.get("next") ?? "/products";
-  const target = requested.startsWith("/") ? requested : "/products";
+  const requested = request.nextUrl.searchParams.get("next") ?? "/";
+  const target = requested.startsWith("/") && !requested.startsWith("/api") ? requested : "/";
 
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/login", request.url));
