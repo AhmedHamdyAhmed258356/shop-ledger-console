@@ -87,8 +87,14 @@ export async function middleware(request: NextRequest) {
     user: tokens.user ?? session.user,
   });
 
-  const response = NextResponse.next();
-  response.cookies.set(COOKIE, `${next}.${await sign(next, secret)}`, {
+  const value = `${next}.${await sign(next, secret)}`;
+
+  // The render that follows this middleware reads the request's cookies, not the
+  // response's, so the new session has to be on both or the page still sees the spent token.
+  request.cookies.set(COOKIE, value);
+
+  const response = NextResponse.next({ request });
+  response.cookies.set(COOKIE, value, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
