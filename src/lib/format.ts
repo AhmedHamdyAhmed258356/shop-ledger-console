@@ -10,12 +10,14 @@ const money = new Intl.NumberFormat("ar-EG-u-nu-latn", {
 const quantity = new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 0 });
 
 const day = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+  timeZone: "Africa/Cairo",
   day: "numeric",
   month: "long",
   year: "numeric",
 });
 
 const dateTime = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+  timeZone: "Africa/Cairo",
   day: "numeric",
   month: "long",
   hour: "2-digit",
