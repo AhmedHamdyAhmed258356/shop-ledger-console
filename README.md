@@ -60,7 +60,11 @@ Against the deployed app, in a browser, not on a local build:
 - The dashboard then reports مبيعات اليوم 102.00, عدد الفواتير 1, المحصّل 0.00, غير محصّل 102.00, and lists the invoice with its Cairo timestamp. That one flow exercises the form, the server action, the API, PostgreSQL and the read-back.
 - `next build` passes, including the TypeScript check, on Next 15.5.7 / React 19.2.0.
 
-**Not verified yet:** the access-token expiry path in a browser (the refresh-once-then-retry wrapper is written and reasoned through, but it has not been demonstrated against an expired token), and there is **no unit test in this repo yet** — the refresh wrapper is the first thing that needs one, and it will get it before this README claims it.
+**The access-token expiry path is verified, and it took three attempts to get right.** With the API's token lifetime cut to 60 seconds: sign in, leave the page alone past expiry, then click a link — the page renders normally, with data, and no login prompt. What that proves is the whole chain: a render gets a 401, redirects to `/session/refresh`, the route handler rotates the refresh token against the API, writes the new pair into the httpOnly cookie, and sends the browser back.
+
+The first two designs failed and are worth knowing about, because they are the obvious ones: refreshing inside a Server Component throws, because a render may not set cookies; and doing it in middleware threw `MIDDLEWARE_INVOCATION_FAILED` in the Edge runtime on exactly the expired path. The version that works is the route handler, and `src/middleware.ts` is now deliberately empty.
+
+**Not verified yet:** there is **no unit test in this repo**. The refresh route and the session encode/decode are the first things that need one, and the README will not claim tests until they exist.
 
 Two bugs this deployment caught, both fixed: the dashboard sent a bare date as its upper bound, which the API reads as midnight and which silently excluded the whole day; and dates rendered in the server's timezone, so 21:18 Cairo displayed as 18:07.
 
@@ -70,6 +74,7 @@ Two bugs this deployment caught, both fixed: the dashboard sent a bare date as i
 src/app/layout.tsx            RTL document, fonts, tokens
 src/app/login/                the sign-in screen and its server action
 src/app/(shop)/               the signed-in shell: products, invoice builder, dashboard
+src/app/session/refresh/      the route handler that rotates the session
 src/app/actions.ts            stock adjustment server action
 src/lib/session.ts            the signed httpOnly cookie
 src/lib/api.ts                the one fetch wrapper: refresh once, retry once
