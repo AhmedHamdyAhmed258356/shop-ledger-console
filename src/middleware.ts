@@ -45,13 +45,13 @@ function expiresAt(token: string): number | null {
 
 export async function middleware(request: NextRequest) {
   const raw = request.cookies.get(COOKIE)?.value;
-  if (!raw) return NextResponse.next();
+  if (!raw) return tagged(NextResponse.next(), "no-cookie");
 
   const [payload, signature] = raw.split(".");
   if (!payload || !signature) return NextResponse.next();
 
   const secret = process.env.SESSION_SECRET;
-  if (!secret) return NextResponse.next();
+  if (!secret) return tagged(NextResponse.next(), "no-secret");
 
   // A cookie someone edited is dropped rather than trusted.
   if ((await sign(payload, secret)) !== signature) {
@@ -65,7 +65,7 @@ export async function middleware(request: NextRequest) {
 
   const exp = expiresAt(session.accessToken);
   const stillFresh = exp !== null && exp * 1000 > Date.now() + 5_000;
-  if (stillFresh) return NextResponse.next();
+  if (stillFresh) return tagged(NextResponse.next(), "fresh");
 
   // The access token is spent. Rotate it here, where the cookie can be written:
   // a Server Component render cannot set cookies, which is why this lives in middleware.
@@ -103,6 +103,12 @@ export async function middleware(request: NextRequest) {
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
+  return response;
+}
+
+/** A visible marker so one curl says whether middleware ran and which branch it took. */
+function tagged(response: NextResponse, branch: string): NextResponse {
+  response.headers.set("x-sl-middleware", branch);
   return response;
 }
 
