@@ -91,11 +91,10 @@ export async function middleware(request: NextRequest) {
 
   const value = `${next}.${await sign(next, secret)}`;
 
-  // The render that follows this middleware reads the request's cookies, not the
-  // response's, so the new session has to be on both or the page still sees the spent token.
-  request.cookies.set(COOKIE, value);
-
-  const response = NextResponse.next({ request });
+  // A render cannot see a cookie this response sets, and Next's request-mutation form
+  // threw a 500 here. One redirect costs a round trip and is the version that works:
+  // the browser re-requests with the rotated session and renders normally.
+  const response = NextResponse.redirect(request.nextUrl);
   response.cookies.set(COOKIE, value, {
     httpOnly: true,
     sameSite: "lax",
