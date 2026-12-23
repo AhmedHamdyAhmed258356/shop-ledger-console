@@ -7,8 +7,10 @@ type Session = { accessToken: string; refreshToken: string; user: unknown };
 
 function base64urlToJson<T>(value: string): T | null {
   try {
-    const padded = value.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(padded)) as T;
+    // atob gives Latin-1, which mangles Arabic in the payload; decode the bytes as UTF-8.
+    const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
   } catch {
     return null;
   }
