@@ -1,0 +1,103 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+const COOKIE = "sl_session";
+const API = process.env.API_BASE_URL ?? "https://shop-ledger-api-production.up.railway.app";
+
+type Session = { accessToken: string; refreshToken: string; user: unknown };
+
+function base64urlToJson<T>(value: string): T | null {
+  try {
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(padded)) as T;
+  } catch {
+    return null;
+  }
+}
+
+function jsonToBase64url(value: unknown): string {
+  return btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function sign(payload: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  return btoa(String.fromCharCode(...new Uint8Array(signature)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+/** Seconds until the JWT expires, without verifying it — verification is the API's job. */
+function expiresAt(token: string): number | null {
+  const payload = token.split(".")[1];
+  if (!payload) return null;
+  const claims = base64urlToJson<{ exp?: number }>(payload);
+  return claims?.exp ?? null;
+}
+
+export async function middleware(request: NextRequest) {
+  const raw = request.cookies.get(COOKIE)?.value;
+  if (!raw) return NextResponse.next();
+
+  const [payload, signature] = raw.split(".");
+  if (!payload || !signature) return NextResponse.next();
+
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) return NextResponse.next();
+
+  // A cookie someone edited is dropped rather than trusted.
+  if ((await sign(payload, secret)) !== signature) {
+    const cleared = NextResponse.next();
+    cleared.cookies.delete(COOKIE);
+    return cleared;
+  }
+
+  const session = base64urlToJson<Session>(payload);
+  if (!session) return NextResponse.next();
+
+  const exp = expiresAt(session.accessToken);
+  const stillFresh = exp !== null && exp * 1000 > Date.now() + 5_000;
+  if (stillFresh) return NextResponse.next();
+
+  // The access token is spent. Rotate it here, where the cookie can be written:
+  // a Server Component render cannot set cookies, which is why this lives in middleware.
+  const refreshed = await fetch(`${API}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: session.refreshToken }),
+    cache: "no-store",
+  }).catch(() => null);
+
+  if (!refreshed || !refreshed.ok) {
+    const cleared = NextResponse.next();
+    cleared.cookies.delete(COOKIE);
+    return cleared;
+  }
+
+  const tokens = (await refreshed.json()) as { accessToken: string; refreshToken: string; user?: unknown };
+  const next = jsonToBase64url({
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    user: tokens.user ?? session.user,
+  });
+
+  const response = NextResponse.next();
+  response.cookies.set(COOKIE, `${next}.${await sign(next, secret)}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+};
