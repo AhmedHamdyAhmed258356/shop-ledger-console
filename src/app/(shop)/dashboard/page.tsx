@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { Invoice, Paged, Product } from "@/lib/types";
-import { cairoDateParam, formatMoney, formatQuantity, formatDateTime } from "@/lib/format";
+import { cairoDayWindow, formatMoney, formatQuantity, formatDateTime } from "@/lib/format";
 import { statusLabels } from "@/lib/types";
 
 export default async function DashboardPage() {
-  const today = cairoDateParam();
+  const { from, to } = cairoDayWindow();
 
   const [invoices, lowStock] = await Promise.all([
-    api<Paged<Invoice>>(`/api/invoices?from=${today}&to=${today}&pageSize=100`),
+    api<Paged<Invoice>>(`/api/invoices?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&pageSize=100`),
     api<Paged<Product>>("/api/products?lowStockOnly=true&pageSize=5&sort=stock"),
   ]);
 
