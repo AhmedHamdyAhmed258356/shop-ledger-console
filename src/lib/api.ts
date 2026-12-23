@@ -39,7 +39,7 @@ export async function api<T>(path: string, options: CallOptions = {}): Promise<A
   // A 401 during a render cannot be fixed in place: a render may not write cookies. Send the
   // browser to the route handler that can rotate the session, then come back to this page.
   if (response.status === 401) {
-    redirect(`/session/refresh?next=${encodeURIComponent(path)}`);
+    redirect("/session/refresh");
   }
   if (response.status === 204) return { ok: true, data: undefined as T };
 
