@@ -1,4 +1,5 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; problem?: unknown };
@@ -35,7 +36,11 @@ export async function api<T>(path: string, options: CallOptions = {}): Promise<A
     cache: "no-store",
   });
 
-  if (response.status === 401) return { ok: false, status: 401 };
+  // A 401 during a render cannot be fixed in place: a render may not write cookies. Send the
+  // browser to the route handler that can rotate the session, then come back to this page.
+  if (response.status === 401) {
+    redirect(`/session/refresh?next=${encodeURIComponent(path)}`);
+  }
   if (response.status === 204) return { ok: true, data: undefined as T };
 
   const text = await response.text();
