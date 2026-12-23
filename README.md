@@ -2,7 +2,7 @@
 
 The screen for [shop-ledger-api](https://github.com/AhmedHamdyAhmed258356/shop-ledger-api): an Arabic-first console for a small shop's stock and invoices. Next.js 15 (App Router), TypeScript, Tailwind 4, talking to the live API — not a mock.
 
-**Live:** _pending first deploy_
+**Live:** <https://shop-ledger-console.vercel.app> — sign in with `demo@shopledger.dev` / `Demo@12345`.
 
 Sign in with the seeded demo shop: `demo@shopledger.dev` / `Demo@12345`.
 
@@ -52,10 +52,17 @@ npm start         # serve the build
 
 ## Verified
 
-- `next build` passes, including the TypeScript check, on Next 15.5.7 / React 19.2.0.
-- With the dev server running against the live API: `/login` returns 200 with the Arabic shell; `/` and `/products` redirect to `/login` when there is no session (307); `POST /api/auth/login` through the console's proxy returns the demo shop; `GET /api/products` with that token returns the 24 seeded products in Arabic.
+Against the deployed app, in a browser, not on a local build:
 
-**Not verified yet:** the browser flow end to end (clicking through the screens), the access-token expiry proof, and any test suite. There is no unit test in this repo yet — the auth wrapper is the first thing that needs one, and it will get it before this README claims it.
+- `/login` renders the Arabic shell with `dir="rtl"`; `/` and `/products` redirect to `/login` with no session (307).
+- Signing in with the demo credentials lands on `/products`, which lists the 24 seeded products with Arabic names, English subtitles, prices in `ج.م` and stock.
+- Creating an invoice through the builder — one line, quantity 3, 34.00 each — returns invoice #1 for **102.00 ج.م** with status `Issued`.
+- The dashboard then reports مبيعات اليوم 102.00, عدد الفواتير 1, المحصّل 0.00, غير محصّل 102.00, and lists the invoice with its Cairo timestamp. That one flow exercises the form, the server action, the API, PostgreSQL and the read-back.
+- `next build` passes, including the TypeScript check, on Next 15.5.7 / React 19.2.0.
+
+**Not verified yet:** the access-token expiry path in a browser (the refresh-once-then-retry wrapper is written and reasoned through, but it has not been demonstrated against an expired token), and there is **no unit test in this repo yet** — the refresh wrapper is the first thing that needs one, and it will get it before this README claims it.
+
+Two bugs this deployment caught, both fixed: the dashboard sent a bare date as its upper bound, which the API reads as midnight and which silently excluded the whole day; and dates rendered in the server's timezone, so 21:18 Cairo displayed as 18:07.
 
 ## Layout
 
